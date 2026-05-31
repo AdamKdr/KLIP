@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Messages{% endblock %}
+{% block content %}
+<div class="messages-layout">
+  <div class="inbox-list">
+    <div class="inbox-header">💬 Messages</div>
+    {% for conv in conversations %}
+    <a href="{% url 'messages:conversation' username=conv.user.username %}" class="inbox-item">
+      {% if conv.user.avatar %}<img class="avatar" src="{{ conv.user.avatar.url }}" style="width:44px;height:44px;">
+      {% else %}<div class="avatar" style="width:44px;height:44px;font-size:1.1rem;">{{ conv.user.username|first|upper }}</div>{% endif %}
+      <div class="inbox-item-info">
+        <div class="inbox-item-name">{{ conv.user.username }}</div>
+        <div class="inbox-item-preview">
+          {% if conv.last_msg.shared_post %}📹 Shared a post{% else %}{{ conv.last_msg.text|truncatechars:30 }}{% endif %}
+        </div>
+      </div>
+      {% if conv.unread %}<div class="inbox-unread"></div>{% endif %}
+    </a>
+    {% empty %}
+    <div class="empty-state" style="padding:40px 20px;">
+      <div class="empty-icon">💬</div>
+      <div class="empty-title" style="font-size:1rem;">No messages yet</div>
+      <div class="empty-text">Search for someone to start a conversation</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="chat-area" style="align-items:center;justify-content:center;">
+    <div style="text-align:center;color:var(--muted);">
+      <div style="font-size:3rem;margin-bottom:12px;">💬</div>
+      <div style="font-weight:800;font-size:1.1rem;color:var(--text);margin-bottom:6px;">Select a conversation</div>
+      <div style="font-size:0.85rem;">or search for a user to message</div>
+      <a href="{% url 'users:search' %}" class="btn btn-primary" style="width:auto;margin-top:16px;">Find People</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

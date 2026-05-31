@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Klip — {{ profile_user.username }}{% endblock %}
+{% block content %}
+<div class="page-wrapper" style="max-width:780px;">
+  <div class="profile-header fade-up">
+    <div class="profile-top">
+      {% if profile_user.avatar %}<img class="profile-avatar" src="{{ profile_user.avatar.url }}" alt="">
+      {% else %}<div class="profile-avatar">{{ profile_user.username|first|upper }}</div>{% endif %}
+
+      <div class="profile-info" style="flex:1;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <div class="profile-username">{{ profile_user.username }}</div>
+          {% if profile_user.is_private %}<span style="font-size:0.75rem;color:var(--muted);">🔒 Private</span>{% endif %}
+        </div>
+        <span class="profile-role-badge role-{{ profile_user.role }}">
+          {% if profile_user.role == 'challenger' %}⚡{% else %}👁️{% endif %} {{ profile_user.role }}
+        </span>
+        {% if profile_user.bio %}<p style="font-size:0.88rem;color:var(--muted);margin-top:10px;line-height:1.5;">{{ profile_user.bio }}</p>{% endif %}
+        {% if profile_user.preferred_categories %}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+          {% for cat in profile_user.preferred_categories %}
+          <span style="font-size:0.72rem;padding:3px 10px;border-radius:20px;background:var(--bg3);color:var(--accent);border:1px solid var(--border);font-weight:600;">{{ cat }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+        {% if user == profile_user %}
+          <a href="{% url 'users:edit_profile' %}" class="btn btn-ghost btn-sm">Edit Profile</a>
+          {% if profile_user.role == 'challenger' %}<a href="{% url 'users:commitment' %}" class="btn btn-ghost btn-sm">Set Goal</a>{% endif %}
+          {% if profile_user.is_private %}<a href="{% url 'users:follow_requests' %}" class="btn btn-ghost btn-sm">Requests {% if pending_requests %}({{ pending_requests }}){% endif %}</a>{% endif %}
+          <a href="{% url 'users:logout' %}" class="btn btn-ghost btn-sm" style="color:var(--accent);border-color:var(--bg3);">Log Out</a>
+        {% else %}
+          {% if is_following %}
+            <a href="{% url 'users:follow_toggle' username=profile_user.username %}" class="btn btn-ghost btn-sm">Unfollow</a>
+          {% elif has_requested %}
+            <span class="request-btn pending">Requested</span>
+          {% elif profile_user.is_private %}
+            <a href="{% url 'users:request_follow' username=profile_user.username %}" class="btn btn-yellow btn-sm" style="width:auto;">Request Follow</a>
+          {% else %}
+            <a href="{% url 'users:follow_toggle' username=profile_user.username %}" class="btn btn-primary btn-sm" style="width:auto;">Follow</a>
+          {% endif %}
+          <a href="{% url 'messages:conversation' username=profile_user.username %}" class="btn btn-ghost btn-sm">💬 Message</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="profile-stats">
+      <a href="{% url 'users:profile' username=profile_user.username %}" class="stat">
+        <div class="stat-value">{{ posts_count }}</div>
+        <div class="stat-label">Posts</div>
+      </a>
+      <a href="{% url 'users:followers' username=profile_user.username %}" class="stat" style="text-decoration:none;color:inherit;">
+        <div class="stat-value">{{ profile_user.get_follower_count }}</div>
+        <div class="stat-label">Followers</div>
+      </a>
+      <a href="{% url 'users:following' username=profile_user.username %}" class="stat" style="text-decoration:none;color:inherit;">
+        <div class="stat-value">{{ profile_user.get_following_count }}</div>
+        <div class="stat-label">Following</div>
+      </a>
+      {% if profile_user.role == 'challenger' %}
+      <div class="stat">
+        <div class="stat-value">🔥 {{ profile_user.current_streak }}</div>
+        <div class="stat-label">Streak</div>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if profile_user.role == 'challenger' %}
+    <div class="boost-meter">
+      <div class="boost-label">
+        <span>Boost Score</span>
+        <span style="color:var(--accent);font-family:var(--font-mono);">{{ profile_user.boost_score|floatformat:1 }} / 100</span>
+      </div>
+      <div class="boost-bar-bg"><div class="boost-bar-fill" style="width:{{ profile_user.boost_score }}%"></div></div>
+      {% if profile_user.can_create_challenges %}<div style="margin-top:8px;font-size:0.78rem;color:var(--yellow2);font-weight:700;">⭐ Can create custom challenges</div>
+      {% elif profile_user.can_let_community_vote %}<div style="margin-top:8px;font-size:0.78rem;color:var(--accent);font-weight:700;">🗳️ Community votes on your challenges</div>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if profile_user.is_private and not is_following and user != profile_user %}
+  <div class="private-overlay">
+    <div class="private-icon">🔒</div>
+    <div class="private-title">This account is private</div>
+    <div class="private-text">Follow {{ profile_user.username }} to see their posts</div>
+    {% if has_requested %}
+      <span class="request-btn pending">Request Sent</span>
+    {% else %}
+      <a href="{% url 'users:request_follow' username=profile_user.username %}" class="request-btn">Request to Follow</a>
+    {% endif %}
+  </div>
+  {% else %}
+
+  <div class="profile-tabs">
+    <a href="?tab=posts" class="profile-tab {% if tab != 'reposts' %}active{% endif %}">Posts</a>
+    {% if user == profile_user or is_following %}
+    <a href="?tab=reposts" class="profile-tab {% if tab == 'reposts' %}active{% endif %}">Reposts</a>
+    {% endif %}
+  </div>
+
+  {% if tab == 'reposts' %}
+    {% for repost in reposts %}
+    <div class="post-card fade-up" id="post-{{ repost.post.pk }}">
+      <div class="repost-badge">🔁 Reposted by {{ profile_user.username }} · {{ repost.created_at|timesince }} ago</div>
+      <div class="post-header">
+        <a href="{% url 'users:profile' username=repost.post.user.username %}">
+          {% if repost.post.user.avatar %}<img class="avatar" src="{{ repost.post.user.avatar.url }}">
+          {% else %}<div class="avatar">{{ repost.post.user.username|first|upper }}</div>{% endif %}
+        </a>
+        <div class="post-user-info">
+          <a href="{% url 'users:profile' username=repost.post.user.username %}"><div class="post-username">{{ repost.post.user.username }}</div></a>
+          <div class="post-meta">{{ repost.post.created_at|timesince }} ago</div>
+        </div>
+      </div>
+      {% if repost.post.challenge %}<div class="challenge-tag">🎯 {{ repost.post.challenge.title }}</div>{% endif %}
+      <video class="post-video" controls preload="metadata"><source src="{{ repost.post.video.url }}"></video>
+      {% if repost.post.caption %}<div class="post-caption">{{ repost.post.caption }}</div>{% endif %}
+      <div class="post-actions">
+        <button class="action-btn like-btn {% if user in repost.post.likes.all %}liked{% endif %}" data-post-id="{{ repost.post.pk }}" data-liked="{% if user in repost.post.likes.all %}true{% else %}false{% endif %}">
+          ❤️ <span class="like-count">{{ repost.post.like_count }}</span>
+        </button>
+        <button class="action-btn comment-toggle-btn" data-post-id="{{ repost.post.pk }}">💬 {{ repost.post.comment_count }}</button>
+        <a href="{% url 'messages:share_post' repost.post.pk %}" class="action-btn">📤 Share</a>
+      </div>
+      <div class="comments-section" id="comments-{{ repost.post.pk }}">
+        {% for comment in repost.post.comments.all %}
+        <div class="comment-item"><div class="comment-body"><span class="comment-user">{{ comment.user.username }}</span><span class="comment-text">{{ comment.text }}</span></div></div>
+        {% endfor %}
+        <form class="comment-form" method="post" action="{% url 'challenges:add_comment' repost.post.pk %}">{% csrf_token %}<input class="comment-input" type="text" name="text" placeholder="Add a comment..."><button class="comment-submit" type="submit">→</button></form>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state"><div class="empty-icon">🔁</div><div class="empty-title">No Reposts Yet</div></div>
+    {% endfor %}
+
+  {% else %}
+    {% for post in posts %}
+    <div class="post-card fade-up" id="post-{{ post.pk }}" style="animation-delay:{{ forloop.counter0 }}00ms">
+      <div class="post-header">
+        <a href="{% url 'users:profile' username=post.user.username %}">
+          {% if post.user.avatar %}<img class="avatar" src="{{ post.user.avatar.url }}">
+          {% else %}<div class="avatar">{{ post.user.username|first|upper }}</div>{% endif %}
+        </a>
+        <div class="post-user-info">
+          <div class="post-username">{{ post.user.username }}</div>
+          <div class="post-meta">{{ post.created_at|timesince }} ago</div>
+        </div>
+        {% if post.user.boost_score > 50 %}<span class="boost-badge high">⚡ {{ post.user.boost_score|floatformat:0 }}</span>
+        {% elif post.user.boost_score > 0 %}<span class="boost-badge">{{ post.user.boost_score|floatformat:0 }}</span>{% endif %}
+      </div>
+      {% if post.challenge %}<div class="challenge-tag">🎯 {{ post.challenge.title }}<span style="font-size:0.68rem;background:white;padding:2px 6px;border-radius:3px;margin-left:4px;">{{ post.challenge.category }}</span></div>{% endif %}
+      <video class="post-video" controls preload="metadata"><source src="{{ post.video.url }}"></video>
+      {% if post.caption %}<div class="post-caption">{{ post.caption }}</div>{% endif %}
+      <div class="post-actions">
+        <button class="action-btn like-btn {% if user in post.likes.all %}liked{% endif %}" data-post-id="{{ post.pk }}" data-liked="{% if user in post.likes.all %}true{% else %}false{% endif %}">
+          ❤️ <span class="like-count">{{ post.like_count }}</span>
+        </button>
+        <button class="action-btn comment-toggle-btn" data-post-id="{{ post.pk }}">💬 {{ post.comment_count }}</button>
+        <button class="action-btn repost-btn" data-post-id="{{ post.pk }}">🔁 <span class="repost-count">{{ post.reposts.count }}</span></button>
+        <a href="{% url 'messages:share_post' post.pk %}" class="action-btn">📤 Share</a>
+        <div style="margin-left:auto;font-size:0.75rem;color:var(--muted);">{{ post.created_at|timesince }} ago</div>
+      </div>
+      <div class="comments-section" id="comments-{{ post.pk }}">
+        {% for comment in post.comments.all %}
+        <div class="comment-item"><div class="comment-body"><span class="comment-user">{{ comment.user.username }}</span><span class="comment-text">{{ comment.text }}</span><div class="comment-time">{{ comment.created_at|timesince }} ago</div></div></div>
+        {% endfor %}
+        <form class="comment-form" method="post" action="{% url 'challenges:add_comment' post.pk %}">{% csrf_token %}<input class="comment-input" type="text" name="text" placeholder="Add a comment..."><button class="comment-submit" type="submit">→</button></form>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state">
+      <div class="empty-icon">📹</div><div class="empty-title">No Posts Yet</div>
+      {% if user == profile_user and user.role == 'challenger' %}
+      <a href="{% url 'challenges:upload' %}" class="btn btn-primary" style="display:inline-flex;margin-top:16px;width:auto;">Post your first challenge</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

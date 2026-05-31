@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Feed{% endblock %}
+{% block content %}
+
+{% if user.role == 'challenger' %}
+  {% if not commitment %}
+  <div style="position:fixed;bottom:24px;right:24px;z-index:50;">
+    <a href="{% url 'users:commitment' %}" class="btn btn-yellow" style="width:auto;border-radius:20px;box-shadow:0 4px 20px rgba(255,225,53,0.4);">⚡ Set Today's Goal</a>
+  </div>
+  {% endif %}
+{% endif %}
+
+<div class="tiktok-feed">
+  {% for post in posts %}
+  <div class="tiktok-post">
+    <video class="tiktok-video" loop preload="metadata" muted onclick="togglePlay(this)">
+      <source src="{{ post.video.url }}">
+    </video>
+    <div class="tiktok-overlay"></div>
+
+    <div class="tiktok-info">
+      {% if post.reposted_by %}
+<div style="display:flex;align-items:center;gap:6px;font-size:0.75rem;opacity:0.85;margin-bottom:8px;background:rgba(255,255,255,0.1);backdrop-filter:blur(8px);padding:4px 10px;border-radius:20px;width:fit-content;">
+  <span>🔁</span>
+  <span>Reposted by <strong>@{{ post.reposted_by }}</strong></span>
+</div>
+{% endif %}
+      <div class="tiktok-username">
+        <a href="{% url 'users:profile' username=post.user.username %}" style="display:flex;align-items:center;gap:8px;">
+          {% if post.user.avatar %}<img class="tiktok-avatar" src="{{ post.user.avatar.url }}" style="width:36px;height:36px;border-width:2px;">
+          {% else %}<div class="tiktok-avatar" style="width:36px;height:36px;font-size:0.9rem;">{{ post.user.username|first|upper }}</div>{% endif %}
+          @{{ post.user.username }}
+        </a>
+        {% if post.user.boost_score > 50 %}<span style="background:var(--yellow);color:#333;font-size:0.65rem;padding:2px 8px;border-radius:10px;font-weight:800;">⚡ BOOSTED</span>{% endif %}
+      </div>
+      {% if post.challenge %}<div class="tiktok-challenge-tag">🎯 {{ post.challenge.title }}</div>{% endif %}
+      {% if post.caption %}<div class="tiktok-caption">{{ post.caption }}</div>{% endif %}
+    </div>
+
+    <div class="tiktok-actions">
+      <button class="tiktok-action-btn like-btn {% if user in post.likes.all %}liked{% endif %}" data-post-id="{{ post.pk }}">
+        <div class="tiktok-action-icon" style="pointer-events:none;">❤️</div>
+        <span class="tiktok-action-label like-count" style="pointer-events:none;">{{ post.like_count }}</span>
+      </button>
+
+      <button class="tiktok-action-btn comment-toggle-btn" data-post-id="{{ post.pk }}">
+        <div class="tiktok-action-icon" style="pointer-events:none;">💬</div>
+        <span class="tiktok-action-label" style="pointer-events:none;">{{ post.comment_count }}</span>
+      </button>
+
+      <button class="tiktok-action-btn repost-btn" data-post-id="{{ post.pk }}">
+        <div class="tiktok-action-icon" style="pointer-events:none;">🔁</div>
+        <span class="tiktok-action-label repost-count" style="pointer-events:none;">{{ post.reposts.count }}</span>
+      </button>
+
+      <button class="tiktok-action-btn" onclick="openSharePanel({{ post.pk }})" style="pointer-events:auto;">
+        <div class="tiktok-action-icon" style="pointer-events:none;">📤</div>
+        <span class="tiktok-action-label" style="pointer-events:none;">Share</span>
+      </button>
+
+      <a href="{% url 'users:profile' username=post.user.username %}" class="tiktok-action-btn">
+        {% if post.user.avatar %}<img class="tiktok-avatar" src="{{ post.user.avatar.url }}">
+        {% else %}<div class="tiktok-avatar">{{ post.user.username|first|upper }}</div>{% endif %}
+        <span class="tiktok-action-label">Profile</span>
+      </a>
+    </div>
+
+    <!-- Comments panel -->
+    <div id="comments-{{ post.pk }}" style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;max-height:60vh;overflow-y:auto;display:none;z-index:10;">
+      <div style="padding:16px 20px;border-bottom:2px solid var(--border);font-weight:800;display:flex;justify-content:space-between;align-items:center;">
+        <span>Comments</span>
+        <button onclick="document.getElementById('comments-{{ post.pk }}').style.display='none'" style="border:none;background:none;cursor:pointer;font-size:1.2rem;color:var(--muted);">✕</button>
+      </div>
+      <div style="padding:12px 20px;">
+        {% for comment in post.comments.all %}
+        <div class="comment-item">
+          <div class="comment-body">
+            <span class="comment-user">{{ comment.user.username }}</span>
+            <span class="comment-text">{{ comment.text }}</span>
+            <div class="comment-time">{{ comment.created_at|timesince }} ago</div>
+          </div>
+        </div>
+        {% empty %}<p style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;">No comments yet.</p>
+        {% endfor %}
+        <form class="comment-form" onsubmit="submitComment(event, {{ post.pk }})">
+          {% csrf_token %}
+          <input class="comment-input" type="text" id="comment-input-{{ post.pk }}" placeholder="Add a comment...">
+          <button class="comment-submit" type="submit">→</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Share panel -->
+    <div id="share-{{ post.pk }}" style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:20px;display:none;z-index:11;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="font-weight:800;font-size:1rem;">Send to...</div>
+        <button onclick="document.getElementById('share-{{ post.pk }}').style.display='none'" style="border:none;background:none;cursor:pointer;font-size:1.2rem;color:var(--muted);">✕</button>
+      </div>
+      <div id="share-users-{{ post.pk }}" style="display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow-y:auto;">
+        <div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px;">Loading...</div>
+      </div>
+    </div>
+
+  </div>
+  {% empty %}
+  <div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:16px;color:var(--muted);margin-top:64px;">
+    <div style="font-size:3rem;">🎬</div>
+    <div style="font-weight:800;font-size:1.4rem;color:var(--text);">YOUR FEED IS EMPTY</div>
+    <div style="font-size:0.88rem;">Follow challengers to see their videos</div>
+    <a href="{% url 'feed:explore' %}" class="btn btn-primary" style="width:auto;margin-top:8px;">Explore →</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function togglePlay(video) {
+  if (video.paused) { video.muted = false; video.play(); } else video.pause();
+}
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    const video = e.target.querySelector('.tiktok-video');
+    if (!video) return;
+    if (e.isIntersecting) video.play().catch(()=>{});
+    else { video.pause(); video.currentTime = 0; }
+  });
+}, { threshold: 0.7 });
+document.querySelectorAll('.tiktok-post').forEach(p => observer.observe(p));
+
+function submitComment(e, postId) {
+  e.preventDefault();
+  const input = document.getElementById('comment-input-' + postId);
+  const text = input.value.trim();
+  if (!text) return;
+  const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+  fetch('/challenges/comment/' + postId + '/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+    body: new URLSearchParams({ text })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.status !== 'ok') return;
+    const panel = document.getElementById('comments-' + postId);
+    const newComment = document.createElement('div');
+    newComment.className = 'comment-item';
+    newComment.innerHTML = '<div class="comment-body"><span class="comment-user">' + data.user + '</span><span class="comment-text"> ' + data.text + '</span></div>';
+    panel.querySelector('.comment-form').before(newComment);
+    input.value = '';
+  });
+}
+
+function openSharePanel(postId) {
+  document.querySelectorAll('[id^="share-"]').forEach(p => {
+    if (p.id !== 'share-' + postId && p.id.startsWith('share-') && !p.id.includes('users')) {
+      p.style.display = 'none';
+    }
+  });
+  const panel = document.getElementById('share-' + postId);
+  panel.style.display = 'block';
+  const container = document.getElementById('share-users-' + postId);
+  const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+  fetch('/following-api/')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.users || !data.users.length) {
+        container.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px;">Follow people to share with them</div>';
+        return;
+      }
+      container.innerHTML = data.users.map(u => `
+        <div style="display:flex;align-items:center;gap:12px;padding:12px;border:2px solid var(--border);border-radius:12px;cursor:pointer;transition:all 0.15s;" id="share-user-${postId}-${u.username}" onclick="shareToUser(${postId}, '${u.username}')">
+          <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;color:white;font-weight:800;flex-shrink:0;">${u.username[0].toUpperCase()}</div>
+          <div style="font-weight:700;font-size:0.9rem;">${u.username}</div>
+        </div>
+      `).join('');
+    })
+    .catch(() => {
+      container.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px;">Could not load contacts</div>';
+    });
+}
+
+function shareToUser(postId, username) {
+  const el = document.getElementById('share-user-' + postId + '-' + username);
+  const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+  el.style.background = 'var(--bg3)';
+  el.style.borderColor = 'var(--accent)';
+  el.innerHTML = '<div style="width:100%;text-align:center;color:var(--accent);font-weight:800;padding:8px;">✓ Sent!</div>';
+  fetch('/messages/' + username + '/send/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken },
+    body: new URLSearchParams({ shared_post_id: postId, text: '' })
+  })
+  .then(() => {
+    setTimeout(() => {
+      document.getElementById('share-' + postId).style.display = 'none';
+    }, 1200);
+  });
+}
+</script>
+{% endblock %}

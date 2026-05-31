@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Klip — {{ other.username }}{% endblock %}
+{% block content %}
+<div class="messages-layout">
+  <div class="inbox-list">
+    <div class="inbox-header">💬 Messages</div>
+    {% for conv in conversations %}
+    <a href="{% url 'messages:conversation' username=conv.user.username %}" class="inbox-item {% if conv.user.username == other.username %}active{% endif %}">
+      {% if conv.user.avatar %}<img class="avatar" src="{{ conv.user.avatar.url }}" style="width:44px;height:44px;">
+      {% else %}<div class="avatar" style="width:44px;height:44px;font-size:1.1rem;">{{ conv.user.username|first|upper }}</div>{% endif %}
+      <div class="inbox-item-info">
+        <div class="inbox-item-name">{{ conv.user.username }}</div>
+        <div class="inbox-item-preview">
+          {% if conv.last_msg.shared_post %}📹 Shared a video{% else %}{{ conv.last_msg.text|truncatechars:30 }}{% endif %}
+        </div>
+      </div>
+      {% if conv.unread %}<div class="inbox-unread"></div>{% endif %}
+    </a>
+    {% empty %}
+    <div style="padding:20px;color:var(--muted);font-size:0.85rem;text-align:center;">No other conversations</div>
+    {% endfor %}
+  </div>
+
+  <div class="chat-area">
+    <div class="chat-header">
+      <a href="{% url 'users:profile' username=other.username %}">
+        {% if other.avatar %}<img class="avatar" src="{{ other.avatar.url }}" style="width:40px;height:40px;">
+        {% else %}<div class="avatar" style="width:40px;height:40px;">{{ other.username|first|upper }}</div>{% endif %}
+      </a>
+      <div>
+        <a href="{% url 'users:profile' username=other.username %}" style="font-weight:800;">{{ other.username }}</a>
+        <div style="font-size:0.75rem;color:var(--muted);">{{ other.role }}</div>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+      {% for msg in messages %}
+      <div class="message-wrap {% if msg.sender == user %}mine{% else %}theirs{% endif %}" id="msg-{{ msg.pk }}">
+
+        {% if msg.shared_post %}
+        <div style="width:220px;border-radius:14px;overflow:hidden;border:2px solid var(--border);box-shadow:var(--shadow);margin-bottom:4px;">
+          <video style="width:100%;max-height:300px;object-fit:cover;display:block;background:#000;" controls preload="metadata">
+            <source src="{{ msg.shared_post.video.url }}">
+          </video>
+          <div style="padding:8px 12px;background:white;">
+            <div style="font-weight:700;font-size:0.78rem;color:var(--accent);">@{{ msg.shared_post.user.username }}</div>
+            {% if msg.shared_post.challenge %}
+            <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">🎯 {{ msg.shared_post.challenge.title }}</div>
+            {% endif %}
+            {% if msg.shared_post.caption %}
+            <div style="font-size:0.75rem;color:var(--text);margin-top:2px;">{{ msg.shared_post.caption|truncatechars:50 }}</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if msg.text %}
+        <div class="message-bubble {% if msg.sender == user %}mine{% else %}theirs{% endif %}">
+          {{ msg.text }}
+        </div>
+        {% endif %}
+
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="message-time">{{ msg.created_at|timesince }} ago</div>
+          <button class="emoji-react-btn" data-msg-id="{{ msg.pk }}" style="background:none;border:none;cursor:pointer;font-size:0.75rem;color:var(--muted);padding:2px 6px;border-radius:6px;">＋😊</button>
+        </div>
+
+        {% if msg.reactions %}
+        <div class="message-reactions">
+          {% for emoji, count in msg.reactions.items %}
+          <span class="reaction-pill">{{ emoji }} {{ count }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="emoji-picker" id="emoji-{{ msg.pk }}" style="display:none;position:absolute;">
+          {% for emoji in "❤️😂😮😢😡🔥👏" %}
+          <span class="emoji-opt" onclick="reactMsg({{ msg.pk }}, '{{ emoji }}')">{{ emoji }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% empty %}
+      <div style="text-align:center;color:var(--muted);font-size:0.88rem;margin-top:40px;">Start the conversation!</div>
+      {% endfor %}
+    </div>
+
+    <div class="chat-input-area">
+      <form method="post" action="{% url 'messages:send_message' username=other.username %}" style="display:flex;gap:10px;flex:1;">
+        {% csrf_token %}
+        <input class="chat-input" type="text" name="text" placeholder="Message {{ other.username }}..." autocomplete="off" autofocus>
+        <button type="submit" class="chat-send-btn">Send →</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const chatMessages = document.getElementById('chat-messages');
+if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
+
+const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+
+document.addEventListener('click', function(e) {
+  const btn = e.target.closest('.emoji-react-btn');
+  if (btn) {
+    const id = btn.dataset.msgId;
+    document.querySelectorAll('.emoji-picker').forEach(p => {
+      p.style.display = p.id === 'emoji-' + id ? (p.style.display === 'flex' ? 'none' : 'flex') : 'none';
+    });
+    return;
+  }
+  if (!e.target.closest('.emoji-picker') && !e.target.closest('.emoji-react-btn')) {
+    document.querySelectorAll('.emoji-picker').forEach(p => p.style.display = 'none');
+  }
+});
+
+function reactMsg(msgId, emoji) {
+  fetch('/messages/react/' + msgId + '/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'emoji=' + encodeURIComponent(emoji)
+  }).then(() => location.reload());
+}
+</script>
+{% endblock %}

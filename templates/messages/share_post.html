@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Share Post{% endblock %}
+{% block content %}
+<div class="page-wrapper" style="max-width:500px;">
+  <h1 style="font-weight:800;font-size:1.8rem;letter-spacing:-1px;margin-bottom:6px;">Share Post</h1>
+  <p style="color:var(--muted);font-size:0.88rem;margin-bottom:24px;">Send to someone in your DMs</p>
+
+  <div class="card" style="padding:16px;margin-bottom:20px;">
+    <div style="font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:6px;">POST BY @{{ post.user.username }}</div>
+    {% if post.challenge %}<div style="font-size:0.85rem;font-weight:600;margin-bottom:4px;">🎯 {{ post.challenge.title }}</div>{% endif %}
+    {% if post.caption %}<div style="font-size:0.82rem;color:var(--muted);">{{ post.caption|truncatechars:80 }}</div>{% endif %}
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label">Send to</label>
+      <select class="form-input" name="username" required>
+        <option value="">Choose a user...</option>
+        {% for u in users %}
+        <option value="{{ u.username }}">{{ u.username }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Add a message (optional)</label>
+      <input class="form-input" type="text" name="text" placeholder="Say something...">
+    </div>
+    <button type="submit" class="btn btn-primary">Send 📤</button>
+  </form>
+</div>
+{% endblock %}

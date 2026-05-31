@@ -1,0 +1,63 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Klip{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+{% if user.is_authenticated %}
+<nav class="navbar">
+  <a href="{% url 'feed:home' %}" class="navbar-brand">Klip</a>
+  <div class="navbar-links">
+    <a href="{% url 'feed:home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Feed
+    </a>
+    <a href="{% url 'feed:explore' %}" class="nav-link {% if request.resolver_match.url_name == 'explore' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      Explore
+    </a>
+    <a href="{% url 'users:search' %}" class="nav-link {% if request.resolver_match.url_name == 'search' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      Search
+    </a>
+    <a href="{% url 'feed:leaderboard' %}" class="nav-link {% if request.resolver_match.url_name == 'leaderboard' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/></svg>
+      Ranks
+    </a>
+    <a href="{% url 'messages:inbox' %}" class="nav-link {% if 'messages' in request.resolver_match.app_name %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      DMs
+      {% with unread_dm=user.received_messages.filter %}{% endwith %}
+    </a>
+    <a href="{% url 'users:notifications' %}" class="nav-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+      {% if unread_count %}<span class="nav-badge">{{ unread_count }}</span>{% endif %}
+    </a>
+    {% if user.role == 'challenger' %}
+    <a href="{% url 'challenges:upload' %}" class="nav-link btn-upload">+ Post</a>
+    {% endif %}
+    <a href="{% url 'users:profile' username=user.username %}" class="nav-link">
+      {% if user.avatar %}<img src="{{ user.avatar.url }}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);">
+      {% else %}<div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.85rem;color:white;">{{ user.username|first|upper }}</div>{% endif %}
+    </a>
+  </div>
+</nav>
+{% endif %}
+
+{% if messages %}
+<div style="position:fixed;top:74px;right:20px;z-index:200;max-width:320px;">
+  {% for msg in messages %}<div class="alert alert-{{ msg.tags }} fade-up">{{ msg }}</div>{% endfor %}
+</div>
+{% endif %}
+
+{% block content %}{% endblock %}
+
+<script src="{% static 'js/main.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

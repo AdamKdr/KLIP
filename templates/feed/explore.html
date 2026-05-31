@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Explore{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div style="margin-bottom:20px;">
+    <h1 style="font-family:var(--font-display);font-size:2rem;letter-spacing:2px;margin-bottom:4px;">EXPLORE</h1>
+    <p style="color:var(--muted);font-size:0.85rem;">Discover challengers pushing their limits</p>
+  </div>
+
+  <div class="explore-filters">
+    <a href="{% url 'feed:explore' %}" class="filter-chip {% if not active_category %}active{% endif %}">All</a>
+    {% for val, label in categories %}
+    <a href="?category={{ val }}" class="filter-chip {% if active_category == val %}active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  {% for post in posts %}
+  <div class="post-card fade-up" style="animation-delay:{{ forloop.counter0 }}00ms">
+    <div class="post-header">
+      <a href="{% url 'users:profile' username=post.user.username %}">
+        {% if post.user.avatar %}
+          <img class="avatar" src="{{ post.user.avatar.url }}" alt="">
+        {% else %}
+          <div class="avatar">{{ post.user.username|first|upper }}</div>
+        {% endif %}
+      </a>
+      <div class="post-user-info">
+        <a href="{% url 'users:profile' username=post.user.username %}">
+          <div class="post-username">{{ post.user.username }}</div>
+        </a>
+        <div class="post-meta">{{ post.created_at|timesince }} ago · {{ post.user.get_follower_count }} followers</div>
+      </div>
+      {% if post.user.boost_score > 50 %}
+        <span class="boost-badge high">⚡ {{ post.user.boost_score|floatformat:0 }}</span>
+      {% elif post.user.boost_score > 0 %}
+        <span class="boost-badge">{{ post.user.boost_score|floatformat:0 }}</span>
+      {% endif %}
+    </div>
+    {% if post.challenge %}
+    <div class="challenge-tag">
+      <span class="cat-dot"></span>{{ post.challenge.title }}
+      <span style="font-size:0.68rem;background:var(--bg);padding:2px 6px;border-radius:3px;">{{ post.challenge.category }}</span>
+    </div>
+    {% endif %}
+    <video class="post-video" controls preload="metadata"><source src="{{ post.video.url }}"></video>
+    {% if post.caption %}<div class="post-caption">{{ post.caption }}</div>{% endif %}
+    <div class="post-actions">
+      <button class="action-btn like-btn {% if user in post.likes.all %}liked{% endif %}"
+              data-post-id="{{ post.pk }}" data-liked="{% if user in post.likes.all %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24" fill="{% if user in post.likes.all %}currentColor{% else %}none{% endif %}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+        <span class="like-count">{{ post.like_count }}</span>
+      </button>
+      <button class="action-btn comment-toggle-btn" data-post-id="{{ post.pk }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        {{ post.comment_count }}
+      </button>
+    </div>
+    <div class="comments-section" id="comments-{{ post.pk }}">
+      {% for comment in post.comments.all %}
+      <div class="comment-item">
+        <div class="comment-body">
+          <span class="comment-user">{{ comment.user.username }}</span>
+          <span class="comment-text">{{ comment.text }}</span>
+          <div class="comment-time">{{ comment.created_at|timesince }} ago</div>
+        </div>
+      </div>
+      {% empty %}<p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">No comments yet.</p>
+      {% endfor %}
+      <form class="comment-form" method="post" action="{% url 'challenges:add_comment' post.pk %}">
+        {% csrf_token %}
+        <input class="comment-input" type="text" name="text" placeholder="Add a comment...">
+        <button class="comment-submit" type="submit">→</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty-state">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-title">NOTHING HERE YET</div>
+    <div class="empty-text">Be the first to post in this category</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

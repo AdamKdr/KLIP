@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}DARE — Post a Challenge{% endblock %}
+{% block content %}
+<div class="upload-page">
+  <div class="upload-card fade-up">
+    <div class="upload-header">
+      <div class="upload-title">POST A CHALLENGE</div>
+      {% if commitment %}
+      <div style="margin-top:6px;font-size:0.82rem;color:var(--muted);">
+        Today: <span style="color:var(--accent);font-family:var(--font-mono);">{{ commitment.count_done }}/{{ commitment.count_goal }}</span> completed
+      </div>
+      {% endif %}
+    </div>
+    <div class="upload-body">
+      {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+      <form method="post" enctype="multipart/form-data" id="upload-form">
+        {% csrf_token %}
+        <input type="hidden" name="challenge_id" id="selected-challenge-id">
+
+        <video id="video-preview" controls></video>
+
+        <div class="video-drop-zone" id="drop-zone">
+          <input type="file" name="video" id="video-input" accept="video/*" required>
+          <div class="drop-icon">🎬</div>
+          <div class="drop-text">Tap to select your video<br><span style="font-size:0.75rem;">MP4, MOV, WebM</span></div>
+        </div>
+
+        <div class="challenge-picker">
+          <div class="challenge-picker-title">Pick Your Challenge</div>
+          <div class="challenge-list" id="challenge-list">
+            {% for challenge in challenges %}
+            <div class="challenge-item" onclick="selectChallenge(this, '{{ challenge.pk }}')" data-id="{{ challenge.pk }}">
+              <span class="challenge-cat-badge">{{ challenge.category }}</span>
+              <span class="challenge-item-title">{{ challenge.title }}</span>
+              <span style="font-size:0.7rem;color:var(--muted);">{{ challenge.difficulty }}</span>
+            </div>
+            {% empty %}
+            <p style="font-size:0.82rem;color:var(--muted);">No presets found for your categories.</p>
+            {% endfor %}
+          </div>
+          <button type="button" class="ai-btn" onclick="generateAI()">
+            <span>🤖</span>
+            <span id="ai-btn-text">Generate AI Challenge</span>
+          </button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Caption (optional)</label>
+          <textarea class="form-input" name="caption" rows="2" placeholder="Describe your challenge..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Upload & Earn Boost ⚡</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const videoInput = document.getElementById('video-input');
+const videoPreview = document.getElementById('video-preview');
+const dropZone = document.getElementById('drop-zone');
+
+videoInput.addEventListener('change', function() {
+  if (this.files[0]) {
+    const url = URL.createObjectURL(this.files[0]);
+    videoPreview.src = url;
+    videoPreview.style.display = 'block';
+    dropZone.style.display = 'none';
+  }
+});
+
+function selectChallenge(el, id) {
+  document.querySelectorAll('.challenge-item').forEach(i => i.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('selected-challenge-id').value = id;
+}
+
+async function generateAI() {
+  const btn = document.getElementById('ai-btn-text');
+  btn.textContent = 'Generating...';
+  try {
+    const resp = await fetch("{% url 'challenges:ai_challenge' %}");
+    const data = await resp.json();
+    const list = document.getElementById('challenge-list');
+    const item = document.createElement('div');
+    item.className = 'challenge-item selected';
+    item.dataset.id = data.id || '';
+    item.onclick = function() { selectChallenge(this, data.id || ''); };
+    item.innerHTML = `<span class="challenge-cat-badge">${data.category}</span><span class="challenge-item-title">🤖 ${data.title}</span>`;
+    list.insertBefore(item, list.firstChild);
+    document.querySelectorAll('.challenge-item').forEach(i => i.classList.remove('selected'));
+    item.classList.add('selected');
+    document.getElementById('selected-challenge-id').value = data.id || '';
+    btn.textContent = 'Generate Another';
+  } catch(e) {
+    btn.textContent = 'Try Again';
+  }
+}
+</script>
+{% endblock %}

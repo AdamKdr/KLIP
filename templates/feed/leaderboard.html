@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Leaderboard{% endblock %}
+{% block content %}
+<div class="page-wrapper" style="max-width:700px;">
+  <div style="margin-bottom:28px;">
+    <h1 style="font-family:var(--font-display);font-size:2.5rem;letter-spacing:3px;margin-bottom:4px;">LEADERBOARD</h1>
+    <p style="color:var(--muted);font-size:0.85rem;">Top challengers ranked by boost score</p>
+  </div>
+  <div class="card">
+    {% for challenger in top_challengers %}
+    <div class="lb-item" style="padding:16px 20px;">
+      <div class="lb-rank {% if forloop.counter <= 3 %}top{% endif %}" style="font-size:1rem;width:32px;">
+        {% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}{{ forloop.counter }}{% endif %}
+      </div>
+      <a href="{% url 'users:profile' username=challenger.username %}">
+        {% if challenger.avatar %}
+          <img class="avatar" src="{{ challenger.avatar.url }}" alt="" style="width:44px;height:44px;">
+        {% else %}
+          <div class="avatar" style="width:44px;height:44px;font-size:1.2rem;">{{ challenger.username|first|upper }}</div>
+        {% endif %}
+      </a>
+      <div class="lb-info">
+        <a href="{% url 'users:profile' username=challenger.username %}">
+          <div class="lb-name" style="font-size:1rem;">{{ challenger.username }}</div>
+        </a>
+        <div class="lb-score">{{ challenger.get_follower_count }} followers · 🔥 {{ challenger.current_streak }} day streak</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-family:var(--font-display);font-size:1.4rem;color:{% if forloop.counter <= 3 %}var(--gold){% else %}var(--accent){% endif %};">
+          {{ challenger.boost_score|floatformat:0 }}
+        </div>
+        <div style="font-size:0.7rem;color:var(--muted);">BOOST</div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty-state">
+      <div class="empty-icon">🏆</div>
+      <div class="empty-title">NO CHALLENGERS YET</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

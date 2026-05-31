@@ -1,0 +1,33 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Klip — Login</title>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card fade-up">
+    <div class="auth-logo">Klip</div>
+    <p class="auth-subtitle">Challenge yourself. Every day.</p>
+    {% if messages %}{% for msg in messages %}<div class="alert alert-error">{{ msg }}</div>{% endfor %}{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-input" type="text" name="username" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" name="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="margin-top:8px;">Sign In</button>
+    </form>
+    <p style="text-align:center;margin-top:20px;font-size:0.85rem;color:var(--muted);">
+      No account? <a href="{% url 'users:register' %}" style="color:var(--accent);">Join Klip</a>
+    </p>
+  </div>
+</div>
+</body>
+</html>

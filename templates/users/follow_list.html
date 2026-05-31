@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Klip — {{ title }}{% endblock %}
+{% block content %}
+<div class="page-wrapper" style="max-width:560px;">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+    <a href="{% url 'users:profile' username=profile_user.username %}" style="color:var(--muted);">← {{ profile_user.username }}</a>
+    <h1 style="font-weight:800;font-size:1.6rem;letter-spacing:-1px;">{{ title }}</h1>
+  </div>
+  <div class="card">
+    {% for u in users %}
+    <div class="follow-list-item">
+      <a href="{% url 'users:profile' username=u.username %}">
+        {% if u.avatar %}<img class="avatar" src="{{ u.avatar.url }}" style="width:48px;height:48px;">
+        {% else %}<div class="avatar" style="width:48px;height:48px;font-size:1.2rem;">{{ u.username|first|upper }}</div>{% endif %}
+      </a>
+      <div style="flex:1;">
+        <a href="{% url 'users:profile' username=u.username %}">
+          <div style="font-weight:700;">{{ u.username }}</div>
+        </a>
+        <div style="font-size:0.78rem;color:var(--muted);">{{ u.get_follower_count }} followers · <span class="profile-role-badge role-{{ u.role }}" style="font-size:0.68rem;">{{ u.role }}</span></div>
+      </div>
+      {% if u != request.user %}
+      <a href="{% url 'users:follow_toggle' username=u.username %}" class="btn btn-ghost btn-sm">
+        {% if request.user.following.filter|dictsort:"username" %}Follow{% else %}Follow{% endif %}
+      </a>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="empty-state" style="padding:40px;">
+      <div class="empty-icon">👥</div>
+      <div class="empty-title">No {{ title }} Yet</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

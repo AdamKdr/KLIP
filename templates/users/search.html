@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Search{% endblock %}
+{% block content %}
+<div class="page-wrapper" style="max-width:600px;">
+  <h1 style="font-family:var(--font-display);font-size:2rem;letter-spacing:2px;margin-bottom:20px;">SEARCH</h1>
+
+  <form method="get" action="{% url 'users:search' %}">
+    <div style="display:flex;gap:10px;margin-bottom:28px;">
+      <input class="form-input" type="text" name="q" value="{{ query }}" placeholder="Search by username..." autofocus>
+      <button type="submit" class="btn btn-primary" style="width:auto;padding:10px 20px;">Search</button>
+    </div>
+  </form>
+
+  {% if query %}
+    {% if results %}
+      <div class="card">
+        {% for u in results %}
+        <a href="{% url 'users:profile' username=u.username %}" style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--border);transition:background 0.15s;" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='transparent'">
+          {% if u.avatar %}
+            <img class="avatar" src="{{ u.avatar.url }}" style="width:44px;height:44px;">
+          {% else %}
+            <div class="avatar" style="width:44px;height:44px;font-size:1.2rem;">{{ u.username|first|upper }}</div>
+          {% endif %}
+          <div style="flex:1;">
+            <div style="font-weight:600;">{{ u.username }}</div>
+            <div style="font-size:0.78rem;color:var(--muted);">
+              <span class="profile-role-badge role-{{ u.role }}" style="font-size:0.68rem;">{{ u.role }}</span>
+              · {{ u.get_follower_count }} followers
+            </div>
+          </div>
+          {% if u.boost_score > 0 %}
+            <span class="boost-badge {% if u.boost_score > 50 %}high{% endif %}">⚡ {{ u.boost_score|floatformat:0 }}</span>
+          {% endif %}
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-title">NO RESULTS</div>
+        <div class="empty-text">No users found for "{{ query }}"</div>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

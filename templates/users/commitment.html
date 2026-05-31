@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Klip — Daily Commitment{% endblock %}
+{% block content %}
+<div class="page-wrapper" style="max-width:480px;">
+  <div class="card" style="padding:32px;text-align:center;">
+    <div style="font-size:3rem;margin-bottom:12px;">⚡</div>
+    <h1 style="font-family:var(--font-display);font-size:2rem;letter-spacing:2px;margin-bottom:8px;">TODAY'S GOAL</h1>
+    <p style="color:var(--muted);font-size:0.88rem;margin-bottom:28px;">How many challenges are you committing to today?</p>
+    <form method="post">
+      {% csrf_token %}
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:24px;">
+        {% for n in "12345"|make_list %}
+        <label style="cursor:pointer;">
+          <input type="radio" name="count_goal" value="{{ n }}" style="display:none;" {% if commitment.count_goal == n|add:0 %}checked{% endif %}>
+          <div class="challenge-dot" style="width:48px;height:48px;font-size:1rem;font-family:var(--font-display);letter-spacing:1px;cursor:pointer;" onclick="selectGoal({{ n }})">{{ n }}</div>
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary">Commit →</button>
+    </form>
+  </div>
+</div>
+<script>
+function selectGoal(n) {
+  document.querySelectorAll('[name=count_goal]').forEach(r => r.checked = r.value == n);
+  document.querySelectorAll('.challenge-dot').forEach((d,i) => {
+    d.classList.toggle('done', i < n);
+  });
+}
+// Init
+const checked = document.querySelector('[name=count_goal]:checked');
+if (checked) selectGoal(parseInt(checked.value));
+</script>
+{% endblock %}
